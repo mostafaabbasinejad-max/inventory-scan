@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>سامانه کنترل اموال (متصل به اپ بارکدخوان موبایل)</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f4c81;
+      --primary-light: #e8f1f8;
+      --teal: #0d7377;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --warning: #b45309;
+      --warning-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --purple: #6b21a8;
+      --purple-bg: #f3e8ff;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; font-family: Tahoma, 'Vazirmatn', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 85px; }
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--teal));
+      color: #fff; padding: 13px 16px; position: sticky; top: 0; z-index: 50;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    header h1 { margin: 0; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .container { max-width: 940px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 14px;
+      margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); border: 1px solid #e2e8f0;
+    }
+    .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-bottom: 12px; }
+    @media (max-width: 640px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } }
+    .stat-box { background: #fff; border-radius: 10px; padding: 9px 5px; text-align: center; border: 1px solid #e2e8f0; }
+    .stat-box .num { font-size: 16px; font-weight: bold; color: var(--primary); }
+    .stat-box .lbl { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .btn {
+      border: none; border-radius: 8px; padding: 9px 12px; font-size: 12.5px;
+      cursor: pointer; font-weight: bold; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-teal { background: var(--teal); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-warning { background: #d97706; color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+    .btn-sm { padding: 5px 8px; font-size: 11.5px; }
+    .btn-block { width: 100%; }
+    input, select, textarea {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 13px; background: #fff; margin-top: 4px;
+    }
+    label { font-size: 12px; font-weight: bold; color: #334155; display: block; margin-top: 8px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .col { flex: 1; min-width: 145px; }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .tab {
+      padding: 7px 11px; border-radius: 20px; background: #e2e8f0; color: #334155;
+      font-size: 11.5px; white-space: nowrap; cursor: pointer; border: none; font-weight: bold;
+    }
+    .tab.active { background: var(--primary); color: #fff; }
+    .asset-item {
+      border: 1px solid #e2e8f0; border-radius: 10px; padding: 11px; margin-bottom: 9px;
+      background: #fff; transition: 0.15s;
+    }
+    .asset-item.verified { border-right: 5px solid var(--success); background: #f8fafc; }
+    .asset-item.duplicate { border-right: 5px solid var(--danger); }
+    .asset-item.nolabel { border-right: 5px solid #d97706; }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: bold; margin-left: 4px; margin-bottom: 3px;
+    }
+    .badge-code { background: var(--primary-light); color: var(--primary); font-family: monospace; font-size: 12px; }
+    .badge-cat { background: #e0f2fe; color: #0369a1; }
+    .badge-tmp { background: var(--warning-bg); color: var(--warning); }
+    .badge-dup { background: var(--danger-bg); color: var(--danger); }
+    .badge-ok { background: var(--success-bg); color: var(--success); }
+    .badge-mode { background: var(--purple-bg); color: var(--purple); }
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      z-index: 100; align-items: center; justify-content: center; padding: 12px;
+    }
+    .modal.open { display: flex; }
+    .modal-content {
+      background: #fff; border-radius: 14px; width: 100%; max-width: 520px;
+      max-height: 92vh; overflow-y: auto; padding: 16px;
+    }
+    .room-banner {
+      background: #ecfdf5; border: 1px solid #a7f3d0; padding: 10px; border-radius: 8px;
+      margin-top: 8px; font-size: 12px; color: #065f46;
+    }
+    .helper-box {
+      background: #f0f9ff; border: 1.5px solid #7dd3fc; border-radius: 10px;
+      padding: 12px; margin-top: 10px;
+    }
+    .file-box {
+      border: 2px dashed #94a3b8; border-radius: 10px; padding: 10px; text-align: center; background: #f8fafc;
+    }
+    .auto-clip-on {
+      background: #15803d !important; color: #fff !important;
+      box-shadow: 0 0 0 3px #bbf7d0;
+    }
+    .toast {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; z-index: 200; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      max-width: 92%; text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>
+    <span>📲 کنترل اموال (متصل به اپ بارکدخوان)</span>
+    <button class="btn btn-sm btn-warning" onclick="exportAllExcel()">📥 خروجی اکسل نهایی</button>
+  </h1>
+</header>
+
+<div class="container">
+
+  <!-- بارگذاری فایل‌های اکسل -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong style="font-size:13.5px;">📂 فایل‌های اکسل اموال و اتاق‌ها (ذخیره در حافظه گوشی)</strong>
+      <button class="btn btn-sm btn-outline" onclick="toggleUpload()">نمایش / مخفی</button>
+    </div>
+    <div id="uploadBody" style="margin-top:10px;">
+      <div class="row">
+        <div class="col file-box">
+          <div style="font-size:12px; font-weight:bold; margin-bottom:4px;">۱. فایل اکسل اقلام اموال</div>
+          <input type="file" id="assetsFileInput" accept=".xlsx,.xls" />
+        </div>
+        <div class="col file-box">
+          <div style="font-size:12px; font-weight:bold; margin-bottom:4px;">۲. فایل اصلاح‌شده اتاق‌ها و پرسنل</div>
+          <input type="file" id="roomsFileInput" accept=".xlsx,.xls" />
+        </div>
+      </div>
+      <div style="margin-top:8px; display:flex; gap:8px;">
+        <button class="btn btn-primary btn-block" onclick="processUploadedFiles()">⚡ پردازش و دسته‌بندی اطلاعات</button>
+        <button class="btn btn-danger btn-sm" onclick="resetStorage()">پاکسازی حافظه</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- آمار لحظه‌ای -->
+  <div class="stats-grid">
+    <div class="stat-box"><div class="num" id="statTotal">0</div><div class="lbl">کل اقلام</div></div>
+    <div class="stat-box"><div class="num" style="color:var(--success)" id="statVerified">0</div><div class="lbl">تایید شده</div></div>
+    <div class="stat-box"><div class="num" style="color:var(--teal)" id="statNew">0</div><div class="lbl">افزوده‌شده جدید</div></div>
+    <div class="stat-box"><div class="num" style="color:var(--danger)" id="statDup">0</div><div class="lbl">برچسب تکراری</div></div>
+    <div class="stat-box"><div class="num" style="color:#d97706" id="statUnassigned">0</div><div class="lbl">تحویل نشده</div></div>
+  </div>
+
+  <!-- انتخاب اتاق، فرد، دسته و ارتباط با اپ بارکدخوان -->
+  <div class="card">
+    <div class="row">
+      <div class="col">
+        <label>📍 اتاق / واحد:</label>
+        <select id="roomSelect" onchange="onRoomChange()">
+          <option value="ALL">-- همه اتاق‌ها و واحدها --</option>
+        </select>
+      </div>
+      <div class="col">
+        <label>👤 فرد تحویل‌گیرنده / وضعیت:</label>
+        <select id="personSelect" onchange="renderAssets()">
+          <option value="ALL">-- همه افراد و حالت‌ها --</option>
+        </select>
+      </div>
+      <div class="col">
+        <label>🗂️ دسته‌بندی کالا:</label>
+        <select id="categorySelect" onchange="renderAssets()">
+          <option value="ALL">-- همه دسته‌ها --</option>
+          <option value="تجهیزات اداری و مبلمان">تجهیزات اداری و مبلمان</option>
+          <option value="رایانه و شبکه">رایانه و شبکه</option>
+          <option value="لوازم برقی و سرمایشی">لوازم برقی و سرمایشی</option>
+          <option value="تأسیسات و ابزار فنی">تأسیسات و ابزار فنی</option>
+          <option value="خدمات و آبدارخانه">خدمات و آبدارخانه</option>
+          <option value="سایر / نامشخص">سایر / نامشخص</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="roomOccupantsBanner" class="room-banner" style="display:none;"></div>
+
+    <!-- پنل ارتباط با اپلیکیشن بارکدخوان گوشی -->
+    <div class="helper-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+        <strong style="font-size:13px; color:var(--primary);">📲 دریافت بارکد از نرم‌افزار بارکدخوان گوشی:</strong>
+        <button id="autoClipBtn" class="btn btn-sm btn-outline" onclick="toggleAutoClipboard()">⚡ دریافت خودکار از حافظه کپی: خاموش</button>
+      </div>
+
+      <div class="row">
+        <div class="col" style="flex:2;">
+          <input type="text" id="scanInput" placeholder="کد خوانده‌شده توسط اپ بارکدخوان را اینجا پیست یا وارد کنید..." oninput="renderAssets()" onkeydown="if(event.key==='Enter') handleScanCodeInput()" />
+        </div>
+        <div class="col" style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-teal" onclick="pasteFromClipboard()">📋 خواندن از حافظه</button>
+          <button class="btn btn-primary" onclick="handleScanCodeInput()">✔️ بررسی / ثبت</button>
+          <button class="btn btn-success" onclick="openAddModal()">➕ افزودن کالا</button>
+        </div>
+      </div>
+
+      <details style="margin-top:8px;">
+        <summary style="font-size:12px; font-weight:bold; color:#0369a1; cursor:pointer;">📥 ورود گروهی از خروجی اپ بارکدخوان (لیست کدها یا فایل CSV / Excel)</summary>
+        <div style="margin-top:8px;">
+          <textarea id="batchCodesInput" rows="3" placeholder="کدهای خروجی اپ بارکدخوان را اینجا بچسبانید (هر کد در یک خط)..."></textarea>
+          <div class="row" style="margin-top:6px; align-items:center;">
+            <div class="col">
+              <button class="btn btn-success btn-sm btn-block" onclick="processBatchCodes()">✔️ تطبیق و تایید گروهی متن</button>
+            </div>
+            <div class="col">
+              <label style="margin:0; font-size:11px;">یا انتخاب فایل خروجی اپ بارکدخوان (CSV/XLSX):</label>
+              <input type="file" id="scannerExportInput" accept=".csv,.xlsx,.xls,.txt" onchange="importScannerFile(this)" style="padding:4px; font-size:11px;" />
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- تب‌های فیلتر وضعیت -->
+  <div class="tabs">
+    <button class="tab active" data-filter="ALL" onclick="setFilter(this)">همه اقلام</button>
+    <button class="tab" data-filter="UNVERIFIED" onclick="setFilter(this)">⏳ اسکن نشده</button>
+    <button class="tab" data-filter="VERIFIED" onclick="setFilter(this)">✅ تایید شده</button>
+    <button class="tab" data-filter="NEW_ADDED" onclick="setFilter(this)">🆕 افزوده‌شده جدید</button>
+    <button class="tab" data-filter="DUPLICATE" onclick="setFilter(this)">⚠️ برچسب تکراری</button>
+    <button class="tab" data-filter="NOLABEL" onclick="setFilter(this)">🏷️ فاقد برچسب (کد موقت)</button>
+    <button class="tab" data-filter="UNASSIGNED" onclick="setFilter(this)">❓ تحویل نشده / سایر حالت‌ها</button>
+  </div>
+
+  <!-- لیست اقلام -->
+  <div id="assetsList"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<!-- مودال افزودن و ویرایش کالا -->
+<div class="modal" id="itemModal">
+  <div class="modal-content">
+    <h3 id="modalTitle" style="margin-top:0; font-size:15px;">ثبت / ویرایش مشخصات کالا</h3>
+    <input type="hidden" id="editId" />
+
+    <label>شماره اموال / بارکد:</label>
+    <input type="text" id="editLabel" placeholder="شماره برچسب یا کد جدید" />
+
+    <label>نام کالا:</label>
+    <input type="text" id="editName" placeholder="مثلاً صندلی گردان، کیس، مانیتور، یخچال..." />
+
+    <label>دسته‌بندی کالا:</label>
+    <select id="editCategory">
+      <option value="تجهیزات اداری و مبلمان">تجهیزات اداری و مبلمان</option>
+      <option value="رایانه و شبکه">رایانه و شبکه</option>
+      <option value="لوازم برقی و سرمایشی">لوازم برقی و سرمایشی</option>
+      <option value="تأسیسات و ابزار فنی">تأسیسات و ابزار فنی</option>
+      <option value="خدمات و آبدارخانه">خدمات و آبدارخانه</option>
+      <option value="سایر / نامشخص">سایر / نامشخص</option>
+    </select>
+
+    <label>سایر مشخصات (مدل، سریال، جنس):</label>
+    <input type="text" id="editSpecs" />
+
+    <label>اتاق / محل استقرار:</label>
+    <select id="editRoom"></select>
+
+    <label>حالت تحویل / استقرار:</label>
+    <select id="editAssignMode" onchange="onAssignModeChange()">
+      <option value="assigned">تحویل فرد مشخص</option>
+      <option value="shared">وسایل مشترک اتاق</option>
+      <option value="unassigned">تحویل نشده / نامشخص</option>
+      <option value="common_area">اموال عمومی / مشاعات و راهروها</option>
+      <option value="warehouse">انبار / نگهداری موقت</option>
+      <option value="transfer">نیاز به انتقال / اصلاح برچسب</option>
+    </select>
+
+    <div id="custodianFieldWrap">
+      <label>نام فرد تحویل‌گیرنده:</label>
+      <input type="text" id="editCustodian" list="staffDatalist" placeholder="نام و نام خانوادگی فرد..." />
+      <datalist id="staffDatalist"></datalist>
+    </div>
+
+    <label>وضعیت تایید:</label>
+    <select id="editVerified">
+      <option value="true">✅ تایید شده</option>
+      <option value="false">⏳ بررسی نشده</option>
+    </select>
+
+    <label>توضیحات / ملاحظات:</label>
+    <input type="text" id="editNote" placeholder="توضیح تکمیلی..." />
+
+    <div class="row" style="margin-top:14px;">
+      <button class="btn btn-success" style="flex:1;" onclick="saveItem()">💾 ذخیره</button>
+      <button class="btn btn-danger" id="deleteBtn" onclick="deleteItem()">🗑️ حذف</button>
+      <button class="btn btn-outline" onclick="closeModal()">انصراف</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let assets = [];
+  let roomsMap = {};
+  let currentFilter = 'ALL';
+  let autoClipEnabled = false;
+  let lastClipboardText = '';
+
+  const explicitRoomMap = {
+    '0527یخچال سازی(داخلی 2959)': '527',
+    '0535(باغبان ها)': '535',
+    '1/1217': '1217/1',
+    '2/1217': '1217.2',
+    '1/1224': '1224',
+    '1/1315': '1315/1',
+    '1/1317': '1317/1',
+    '1/1318 (دبیرخانه)': '1318/1',
+    '1/1555': '1555/1',
+    '2/1545': '1545/1',
+    '10/1545': '1545',
+    '2/1220 (داخلی 2087)': '1220/2',
+    '3/1220': '1220',
+    '3/1220 (داخلی 2350)': '1220',
+    '1214 (توزیع نامه)': '1214',
+    '1215 (داخلی 2370)': '1215',
+    '1219 (داخلی 2497-2219)': '1219',
+    '1221 (داخلی 2904)': '1221',
+    '1223 (داخلی 2520)': '1223',
+    '1226 (پست)': 'پست',
+    '1227 (داخلی 2905)': '1227',
+    '1228 (آبدارخانه رانندگان)': '1225',
+    '1229 (داخلی 2802)': '1229',
+    '1311 (پزشک معتمد)': '1311',
+    '1320ردیف82': '1320',
+    '1512 (تعمیر پرینتر)': '1512',
+    '1518 (اتاق آسانسور)': '1518',
+    '1526 (حسابدار)': '1526',
+    '1535 (مخابرات بالا)': '1535',
+    '2340 (نجاری)': '524',
+    '3000 (مخابرات پایین)': '531',
+    'بیمه ایران': 'بیمه',
+    'دفتر انبار': '541',
+    'دفتر موتورخانه2540': '525',
+    'لوله کشی وآهنگری': '528',
+    'مسئول دفتر مدیر کل': '3535',
+    'نماز خانه': 'ستاد اقامه نماز',
+    'واحد آتش نشانی 3339': '537',
+    'واحد برق': '527'
+  };
+
+  const wordFileFallback = {
+    'آقای بختیاری (رئیس دفتر آقای فردوسی)': 'دفتر معاون توسعه (آقای بختیاری)',
+    'آقای جاویدی پور': '500',
+    'آقای صفوتی امین مدیر کل': '3537',
+    'آقای ناموری (رستوران)': 'رستوران',
+    'جناب آقای فردوسی (معاون توسعه)': 'دفتر معاون توسعه (آقای فردوسی)',
+    'سالن جلسات شهید مطهری آقای خدری': 'سالن جلسات شهید مطهری',
+    'مشاعات راه رو ها': 'مشاعات و راهروها',
+    'مشاوران معاونت توسعه آقای مهدی فراهانی': 'مشاوران معاونت توسعه (آقای فراهانی)'
+  };
+
+  function normFa(s) {
+    if (s === null || s === undefined) return '';
+    return String(s).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.innerText = msg;
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 3500);
+  }
+
+  function isSeparatorRow(vals) {
+    const nonEmpty = vals.map(v => normFa(v)).filter(Boolean);
+    if (nonEmpty.length === 0) return true;
+    return nonEmpty.every(v => /^[_ـ\-\s]+$/.test(v));
+  }
+
+  function detectCategory(name, specs) {
+    const txt = `${name} ${specs}`.toLowerCase();
+    if (/کیس|مانیتور|پرینتر|چاپگر|اسکنر|لپ تاپ|مودم|موس|کیبورد|کاغذ خرد/.test(txt)) return 'رایانه و شبکه';
+    if (/یخچال|سماور|ماکروفر|کولر|پنکه|آب سرد|تلویزیون|تلفن/.test(txt)) return 'لوازم برقی و سرمایشی';
+    if (/دریل|اره|عمودبر|جوش|نردبان|آهنگری|نجاری|موتورخانه|تاسیسات|انبر/.test(txt)) return 'تأسیسات و ابزار فنی';
+    if (/فلاسک|استکان|سینی|آبدار|ظرف|رستوران|خدمات|جارو/.test(txt)) return 'خدمات و آبدارخانه';
+    if (/میز|صندلی|کمد|فایل|کتابخانه|مبل|جالباسی|گاوصندوق|آینه|تخته|وایت/.test(txt)) return 'تجهیزات اداری و مبلمان';
+    return 'سایر / نامشخص';
+  }
+
+  function modeToLabel(mode, custodian) {
+    if (mode === 'shared') return 'وسایل مشترک اتاق';
+    if (mode === 'unassigned') return 'تحویل نشده / نامشخص';
+    if (mode === 'common_area') return 'اموال عمومی / مشاعات';
+    if (mode === 'warehouse') return 'انبار / نگهداری موقت';
+    if (mode === 'transfer') return custodian ? `${custodian} (نیاز به انتقال)` : 'نیاز به انتقال / اصلاح';
+    return custodian || 'تحویل نشده / نامشخص';
+  }
+
+  window.onload = function() {
+    const savedAssets = localStorage.getItem('amval_assets_v3');
+    const savedRooms = localStorage.getItem('amval_rooms_v3');
+    if (savedAssets) {
+      assets = JSON.parse(savedAssets);
+      roomsMap = savedRooms ? JSON.parse(savedRooms) : {};
+      document.getElementById('uploadBody').style.display = 'none';
+      refreshAllUI();
+    }
+  };
+
+  // بررسی خودکار حافظه کپی هنگام بازگشت از اپلیکیشن بارکدخوان گوشی
+  window.addEventListener('focus', async () => {
+    if (!autoClipEnabled) return;
+    await checkClipboardForBarcode();
+  });
+
+  async function toggleAutoClipboard() {
+    autoClipEnabled = !autoClipEnabled;
+    const btn = document.getElementById('autoClipBtn');
+    if (autoClipEnabled) {
+      btn.classList.add('auto-clip-on');
+      btn.innerText = '⚡ دریافت خودکار از حافظه کپی: روشن';
+      showToast('روشن شد: با اسکن در اپ بارکدخوان و بازگشت به این صفحه، کد خودکار ثبت می‌شود.');
+      await checkClipboardForBarcode();
+    } else {
+      btn.classList.remove('auto-clip-on');
+      btn.innerText = '⚡ دریافت خودکار از حافظه کپی: خاموش';
+    }
+  }
+
+  async function pasteFromClipboard() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text || !text.trim()) {
+        showToast('کدی در حافظه کپی (Clipboard) گوشی وجود ندارد.');
+        return;
+      }
+      document.getElementById('scanInput').value = normFa(text);
+      handleScanCodeInput();
+    } catch (e) {
+      showToast('دسترسی مستقیم به حافظه مجاز نشد؛ کادر را لمس کرده و Paste بزنید.');
+      document.getElementById('scanInput').focus();
+    }
+  }
+
+  async function checkClipboardForBarcode() {
+    try {
+      const text = normFa(await navigator.clipboard.readText());
+      if (text && text !== lastClipboardText && text.length <= 40) {
+        lastClipboardText = text;
+        document.getElementById('scanInput').value = text;
+        handleScanCodeInput();
+      }
+    } catch (e) {
+      // مرورگر اجازه خواندن خودکار بدون کلیک نداد
+    }
+  }
+
+  function toggleUpload() {
+    const el = document.getElementById('uploadBody');
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  }
+
+  function saveState() {
+    localStorage.setItem('amval_assets_v3', JSON.stringify(assets));
+    localStorage.setItem('amval_rooms_v3', JSON.stringify(roomsMap));
+  }
+
+  function resetStorage() {
+    if (confirm('آیا از پاک کردن داده‌های ذخیره شده در حافظه مرورگر مطمئن هستید؟')) {
+      localStorage.removeItem('amval_assets_v3');
+      localStorage.removeItem('amval_rooms_v3');
+      location.reload();
+    }
+  }
+
+  async function readExcel(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = e => resolve(XLSX.read(e.target.result, { type: 'array' }));
+      reader.onerror = reject;
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  async function processUploadedFiles() {
+    const aFile = document.getElementById('assetsFileInput').files[0];
+    const rFile = document.getElementById('roomsFileInput').files[0];
+    if (!aFile) {
+      alert('لطفاً فایل اکسل اقلام اموال را انتخاب کنید.');
+      return;
+    }
+
+    roomsMap = {};
+    if (rFile) {
+      const rWb = await readExcel(rFile);
+      const rSheet = rWb.Sheets['شماره اتاق'] || rWb.Sheets[rWb.SheetNames[0]];
+      const rRows = XLSX.utils.sheet_to_json(rSheet, { range: 1 });
+      rRows.forEach((r, idx) => {
+        const code = normFa(r['شماره اتاق']) || `اتاق-${idx+1}`;
+        const rawOcc = String(r['نام و نام خانوادگی'] || '');
+        const occs = rawOcc.split('\n').map(x => normFa(x).replace(/:$/, '').trim())
+          .filter(x => x && !['خالی', '_____', '___', 'nan', 'متغیر'].includes(x));
+        if (!roomsMap[code]) {
+          roomsMap[code] = { code, floor: normFa(r['طبقه']), wing: normFa(r['بال']), role: normFa(r['سمت']), occupants: occs };
+        } else {
+          occs.forEach(o => { if (!roomsMap[code].occupants.includes(o)) roomsMap[code].occupants.push(o); });
+        }
+      });
+    }
+
+    const aWb = await readExcel(aFile);
+    const aSheet = aWb.Sheets['اقلام'] || aWb.Sheets[aWb.SheetNames[0]];
+    const aRows = XLSX.utils.sheet_to_json(aSheet, { defval: '' });
+    const sampleKeys = Object.keys(aRows[0] || {});
+    const kLabel = sampleKeys.find(k => k.includes('برچسب')) || 'شماره \nبرچسب';
+    const kSpecs = sampleKeys.find(k => k.includes('مشخصات')) || 'سایر \nمشخصات';
+
+    const cleanRows = aRows.filter(r => !isSeparatorRow([r[kLabel], r['نام کالا'], r['ملاحظات']]));
+    const labelCounts = {};
+    cleanRows.forEach(r => {
+      const lbl = normFa(r[kLabel]);
+      if (/^\d+$/.test(lbl)) labelCounts[lbl] = (labelCounts[lbl] || 0) + 1;
+    });
+
+    assets = cleanRows.map((r, idx) => {
+      const rawRoom = normFa(r['شماره اتاق']);
+      const wordFile = normFa(r['نام فایل ورد']);
+      const floor = normFa(r['طبقه']);
+      const rawLabel = normFa(r[kLabel]);
+      const name = normFa(r['نام کالا']) || 'کالای بدون نام';
+      const specs = normFa(r[kSpecs]);
+      let rawCust = normFa(r['ملاحظات']);
+
+      const mappedRoom = explicitRoomMap[rawRoom] || rawRoom || wordFileFallback[wordFile] || 'بدون اتاق / نامشخص';
+      if (!roomsMap[mappedRoom]) {
+        roomsMap[mappedRoom] = { code: mappedRoom, floor, wing: 'واحد مستقل', role: wordFile, occupants: [] };
+      }
+
+      let labelType = 'normal';
+      let scanCode = rawLabel;
+      if (!rawLabel || ['ف', 'ف ق', 'مخدوش', '-', '--', '---', '___'].includes(rawLabel)) {
+        labelType = 'no_label';
+        scanCode = `TMP-${String(idx + 1).padStart(4, '0')}`;
+      } else if (rawLabel.includes('الی')) {
+        labelType = 'range';
+        scanCode = `RNG-${String(idx + 1).padStart(4, '0')}`;
+      } else if (/^\d+$/.test(rawLabel) && labelCounts[rawLabel] > 1) {
+        labelType = 'duplicate';
+      }
+
+      let assignMode = 'assigned';
+      let custodian = rawCust;
+      if (!rawCust || ['___', 'ـــ', 'ــــ', '--', '-'].includes(rawCust)) {
+        assignMode = 'unassigned';
+        custodian = 'تحویل نشده / نامشخص';
+      } else if (rawCust.includes('مشترک')) {
+        assignMode = 'shared';
+        custodian = 'وسایل مشترک اتاق';
+      } else if (mappedRoom.includes('مشاعات') || rawCust.includes('مشاعات')) {
+        assignMode = 'common_area';
+        custodian = 'اموال عمومی / مشاعات';
+      }
+
+      return {
+        id: `AST-${idx + 1}`,
+        scanCode,
+        origLabel: rawLabel || 'فاقد برچسب',
+        labelType,
+        name,
+        category: detectCategory(name, specs),
+        specs,
+        custodian,
+        assignMode,
+        room: mappedRoom,
+        floor,
+        isNew: false,
+        verified: false,
+        verifiedAt: '',
+        note: ''
+      };
+    });
+
+    saveState();
+    document.getElementById('uploadBody').style.display = 'none';
+    refreshAllUI();
+    showToast(`پردازش انجام شد: ${assets.length} قلم کالا در ${Object.keys(roomsMap).length} اتاق.`);
+  }
+
+  function refreshAllUI() {
+    updateSelectors();
+    updateStats();
+    renderAssets();
+  }
+
+  function updateSelectors() {
+    const roomSel = document.getElementById('roomSelect');
+    const editRoomSel = document.getElementById('editRoom');
+    const personSel = document.getElementById('personSelect');
+    const datalist = document.getElementById('staffDatalist');
+
+    const prevRoom = roomSel.value;
+    const prevPerson = personSel.value;
+
+    const allRooms = Object.keys(roomsMap).sort((a, b) => a.localeCompare(b, 'fa'));
+    roomSel.innerHTML = `<option value="ALL">-- همه اتاق‌ها (${allRooms.length} واحد) --</option>` +
+      allRooms.map(r => `<option value="${r}">${r} ${roomsMap[r].occupants.length ? '(' + roomsMap[r].occupants.slice(0,2).join('، ') + ')' : ''}</option>`).join('');
+    editRoomSel.innerHTML = allRooms.map(r => `<option value="${r}">${r}</option>`).join('');
+
+    const allPeople = [...new Set(assets.map(a => a.custodian))].sort((a, b) => a.localeCompare(b, 'fa'));
+    personSel.innerHTML = `<option value="ALL">-- همه افراد و حالت‌ها (${allPeople.length}) --</option>` +
+      allPeople.map(p => `<option value="${p}">${p}</option>`).join('');
+    datalist.innerHTML = allPeople.map(p => `<option value="${p}">`).join('');
+
+    if (allRooms.includes(prevRoom)) roomSel.value = prevRoom;
+    if (allPeople.includes(prevPerson)) personSel.value = prevPerson;
+  }
+
+  function onRoomChange() {
+    const r = document.getElementById('roomSelect').value;
+    const banner = document.getElementById('roomOccupantsBanner');
+    if (r !== 'ALL' && roomsMap[r]) {
+      const info = roomsMap[r];
+      const occText = info.occupants.length ? info.occupants.join(' | ') : 'ثبت نشده / عمومی';
+      banner.style.display = 'block';
+      banner.innerHTML = `<strong>👥 افراد مستقر در اتاق ${r}:</strong> ${occText} <br><span style="color:#047857">طبقه: ${info.floor || '-'} | عنوان واحد: ${info.role || '-'}</span>`;
+    } else {
+      banner.style.display = 'none';
+    }
+    renderAssets();
+  }
+
+  function updateStats() {
+    document.getElementById('statTotal').innerText = assets.length;
+    document.getElementById('statVerified').innerText = assets.filter(a => a.verified).length;
+    document.getElementById('statNew').innerText = assets.filter(a => a.isNew).length;
+    document.getElementById('statDup').innerText = assets.filter(a => a.labelType === 'duplicate').length;
+    document.getElementById('statUnassigned').innerText = assets.filter(a => a.assignMode === 'unassigned').length;
+  }
+
+  function setFilter(btn) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    renderAssets();
+  }
+
+  function getFilteredAssets() {
+    const rFilter = document.getElementById('roomSelect').value;
+    const pFilter = document.getElementById('personSelect').value;
+    const cFilter = document.getElementById('categorySelect').value;
+    const q = normFa(document.getElementById('scanInput').value).toLowerCase();
+
+    return assets.filter(a => {
+      if (rFilter !== 'ALL' && a.room !== rFilter) return false;
+      if (pFilter !== 'ALL' && a.custodian !== pFilter) return false;
+      if (cFilter !== 'ALL' && a.category !== cFilter) return false;
+      if (currentFilter === 'VERIFIED' && !a.verified) return false;
+      if (currentFilter === 'UNVERIFIED' && a.verified) return false;
+      if (currentFilter === 'NEW_ADDED' && !a.isNew) return false;
+      if (currentFilter === 'DUPLICATE' && a.labelType !== 'duplicate') return false;
+      if (currentFilter === 'NOLABEL' && a.labelType !== 'no_label') return false;
+      if (currentFilter === 'UNASSIGNED' && a.assignMode === 'assigned') return false;
+      if (q) {
+        const hay = `${a.scanCode} ${a.origLabel} ${a.name} ${a.custodian} ${a.room} ${a.category} ${a.specs}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderAssets() {
+    const listEl = document.getElementById('assetsList');
+    const filtered = getFilteredAssets();
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">موردی با این فیلتر یافت نشد.</div>`;
+      return;
+    }
+
+    const slice = filtered.slice(0, 150);
+    listEl.innerHTML = slice.map(a => {
+      let cardClass = 'asset-item';
+      if (a.verified) cardClass += ' verified';
+      else if (a.labelType === 'duplicate') cardClass += ' duplicate';
+      else if (a.labelType === 'no_label') cardClass += ' nolabel';
+
+      return `
+        <div class="${cardClass}">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+            <div>
+              <span class="badge badge-code">${a.scanCode}</span>
+              <span class="badge badge-cat">${a.category || 'سایر'}</span>
+              ${a.isNew ? '<span class="badge badge-mode">🆕 جدید</span>' : ''}
+              ${a.labelType === 'no_label' ? '<span class="badge badge-tmp">کد موقت</span>' : ''}
+              ${a.labelType === 'duplicate' ? '<span class="badge badge-dup">⚠️ تکراری</span>' : ''}
+              ${a.verified ? '<span class="badge badge-ok">✅ تایید شد</span>' : ''}
+              <div style="font-weight:bold; font-size:14px; margin-top:5px;">${a.name} ${a.specs ? `<span style="font-weight:normal; color:var(--muted); font-size:12px;">(${a.specs})</span>` : ''}</div>
+            </div>
+            <div style="display:flex; gap:4px;">
+              <button class="btn btn-sm ${a.verified ? 'btn-outline' : 'btn-success'}" onclick="toggleVerify('${a.id}')">
+                ${a.verified ? 'لغو' : '✔️ تایید'}
+              </button>
+              <button class="btn btn-sm btn-outline" onclick="openEditModal('${a.id}')">✏️</button>
+            </div>
+          </div>
+          <div style="font-size:12px; color:#475569; margin-top:6px; display:flex; flex-wrap:wrap; gap:10px;">
+            <span>📍 اتاق: <strong>${a.room}</strong></span>
+            <span>👤 وضعیت/تحویل: <strong>${a.custodian}</strong></span>
+            ${a.verifiedAt ? `<span>🕒 ${a.verifiedAt}</span>` : ''}
+          </div>
+          ${a.note ? `<div style="font-size:11px; color:#b45309; margin-top:4px;">📝 ${a.note}</div>` : ''}
+        </div>
+      `;
+    }).join('') + (filtered.length > 150 ? `<div style="text-align:center; font-size:12px; color:var(--muted);">نمایش ۱۵۰ مورد از ${filtered.length} مورد.</div>` : '');
+  }
+
+  function handleScanCodeInput() {
+    const code = normFa(document.getElementById('scanInput').value);
+    if (!code) return;
+    const matches = assets.filter(a => a.scanCode === code || a.origLabel === code);
+    if (matches.length === 1) {
+      matches[0].verified = true;
+      matches[0].verifiedAt = new Date().toLocaleString('fa-IR');
+      saveState();
+      updateStats();
+      document.getElementById('scanInput').value = '';
+      renderAssets();
+      showToast(`✅ «${matches[0].name}» (اتاق ${matches[0].room} - ${matches[0].custodian}) تایید شد.`);
+    } else if (matches.length > 1) {
+      showToast(`⚠️ ${matches.length} کالا با کد ${code} وجود دارد. از لیست زیر مورد صحیح را انتخاب کنید.`);
+      renderAssets();
+    } else {
+      if (confirm(`کد «${code}» در لیست اموال نیست. آیا می‌خواهید این کالا را با همین بارکد اضافه و دسته‌بندی کنید؟`)) {
+        openAddModal(code);
+      }
+    }
+  }
+
+  function processBatchCodes() {
+    const rawText = document.getElementById('batchCodesInput').value;
+    const codes = rawText.split(/[\n,،;\s]+/).map(c => normFa(c)).filter(Boolean);
+    if (codes.length === 0) return;
+
+    let verifiedCount = 0;
+    let notFoundCodes = [];
+
+    codes.forEach(code => {
+      const match = assets.find(a => a.scanCode === code || a.origLabel === code);
+      if (match) {
+        match.verified = true;
+        match.verifiedAt = new Date().toLocaleString('fa-IR');
+        verifiedCount++;
+      } else {
+        notFoundCodes.push(code);
+      }
+    });
+
+    saveState();
+    refreshAllUI();
+
+    if (notFoundCodes.length > 0) {
+      if (confirm(`${verifiedCount} کد تایید شد. ${notFoundCodes.length} کد در لیست نبود (${notFoundCodes.slice(0,5).join('، ')}). اولین کد ناموجود را اضافه کنید؟`)) {
+        openAddModal(notFoundCodes[0]);
+      }
+    } else {
+      showToast(`✅ هر ${verifiedCount} کد واردشده با موفقیت تایید شدند.`);
+    }
+  }
+
+  async function importScannerFile(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const wb = await readExcel(file);
+    const sh = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sh, { header: 1 });
+    const extracted = [];
+    rows.forEach(r => {
+      r.forEach(cell => {
+        const val = normFa(cell);
+        if (val && /^[A-Za-z0-9\-پق]+$/.test(val)) extracted.push(val);
+      });
+    });
+    document.getElementById('batchCodesInput').value = [...new Set(extracted)].join('\n');
+    showToast(`${extracted.length} کد از فایل اپ بارکدخوان استخراج شد. دکمه تطبیق را بزنید.`);
+  }
+
+  function toggleVerify(id) {
+    const item = assets.find(a => a.id === id);
+    if (!item) return;
+    item.verified = !item.verified;
+    item.verifiedAt = item.verified ? new Date().toLocaleString('fa-IR') : '';
+    saveState();
+    updateStats();
+    renderAssets();
+  }
+
+  function onAssignModeChange() {
+    const mode = document.getElementById('editAssignMode').value;
+    document.getElementById('custodianFieldWrap').style.display = (mode === 'assigned' || mode === 'transfer') ? 'block' : 'none';
+  }
+
+  function openEditModal(id) {
+    const item = assets.find(a => a.id === id);
+    if (!item) return;
+    document.getElementById('modalTitle').innerText = '✏️ ویرایش و دسته‌بندی کالا';
+    document.getElementById('editId').value = item.id;
+    document.getElementById('editLabel').value = item.scanCode;
+    document.getElementById('editName').value = item.name;
+    document.getElementById('editCategory').value = item.category || 'سایر / نامشخص';
+    document.getElementById('editSpecs').value = item.specs || '';
+    document.getElementById('editRoom').value = item.room;
+    document.getElementById('editAssignMode').value = item.assignMode || 'assigned';
+    document.getElementById('editCustodian').value = item.custodian || '';
+    document.getElementById('editVerified').value = String(item.verified);
+    document.getElementById('editNote').value = item.note || '';
+    document.getElementById('deleteBtn').style.display = 'inline-flex';
+    onAssignModeChange();
+    document.getElementById('itemModal').classList.add('open');
+  }
+
+  function openAddModal(presetCode = '') {
+    const rSel = document.getElementById('roomSelect').value;
+    const pSel = document.getElementById('personSelect').value;
+    const cSel = document.getElementById('categorySelect').value;
+    const typedCode = presetCode || normFa(document.getElementById('scanInput').value);
+
+    document.getElementById('modalTitle').innerText = '➕ افزودن کالای جدید به اتاق / فرد';
+    document.getElementById('editId').value = '';
+    document.getElementById('editLabel').value = typedCode || `NEW-${assets.length + 1}`;
+    document.getElementById('editName').value = '';
+    document.getElementById('editCategory').value = cSel !== 'ALL' ? cSel : 'تجهیزات اداری و مبلمان';
+    document.getElementById('editSpecs').value = '';
+    if (rSel !== 'ALL') document.getElementById('editRoom').value = rSel;
+    document.getElementById('editAssignMode').value = 'assigned';
+    document.getElementById('editCustodian').value = (pSel !== 'ALL') ? pSel : '';
+    document.getElementById('editVerified').value = 'true';
+    document.getElementById('editNote').value = typedCode ? 'ثبت کالا با بارکد جدید / خارج از لیست' : 'ثبت جدید در اموال‌گردانی';
+    document.getElementById('deleteBtn').style.display = 'none';
+    onAssignModeChange();
+    document.getElementById('itemModal').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('itemModal').classList.remove('open');
+  }
+
+  function saveItem() {
+    const id = document.getElementById('editId').value;
+    const scanCode = normFa(document.getElementById('editLabel').value) || `NEW-${assets.length + 1}`;
+    const name = normFa(document.getElementById('editName').value) || 'کالای جدید';
+    const category = document.getElementById('editCategory').value;
+    const specs = normFa(document.getElementById('editSpecs').value);
+    const room = document.getElementById('editRoom').value;
+    const assignMode = document.getElementById('editAssignMode').value;
+    const rawCust = normFa(document.getElementById('editCustodian').value);
+    const custodian = modeToLabel(assignMode, rawCust);
+    const verified = document.getElementById('editVerified').value === 'true';
+    const note = normFa(document.getElementById('editNote').value);
+    const labelType = scanCode.startsWith('TMP-') ? 'no_label' : 'normal';
+
+    if (id) {
+      const item = assets.find(a => a.id === id);
+      Object.assign(item, { scanCode, name, category, specs, room, assignMode, custodian, labelType, verified, note });
+      if (verified && !item.verifiedAt) item.verifiedAt = new Date().toLocaleString('fa-IR');
+    } else {
+      assets.unshift({
+        id: `AST-${Date.now()}`,
+        scanCode, origLabel: scanCode, labelType, name, category, specs, custodian, assignMode,
+        room, floor: roomsMap[room]?.floor || '', isNew: true,
+        verified, verifiedAt: verified ? new Date().toLocaleString('fa-IR') : '', note
+      });
+    }
+    saveState();
+    closeModal();
+    refreshAllUI();
+    showToast('💾 اطلاعات کالا ذخیره شد.');
+  }
+
+  function deleteItem() {
+    const id = document.getElementById('editId').value;
+    if (id && confirm('این ردیف حذف شود؟')) {
+      assets = assets.filter(a => a.id !== id);
+      saveState();
+      closeModal();
+      refreshAllUI();
+    }
+  }
+
+  function exportAllExcel() {
+    if (assets.length === 0) {
+      alert('ابتدا فایل اکسل را بارگذاری کنید.');
+      return;
+    }
+    const wb = XLSX.utils.book_new();
+
+    const s1 = assets.map((a, i) => ({
+      'ردیف': i + 1,
+      'کد اسکن / برچسب': a.scanCode,
+      'برچسب اولیه': a.origLabel,
+      'دسته‌بندی': a.category,
+      'نام کالا': a.name,
+      'سایر مشخصات': a.specs,
+      'اتاق نهایی': a.room,
+      'حالت استقرار': a.assignMode,
+      'تحویل‌گیرنده / وضعیت': a.custodian,
+      'افزوده‌شده جدید': a.isNew ? 'بله' : 'خیر',
+      'وضعیت تایید': a.verified ? 'تایید شده' : 'بررسی نشده',
+      'زمان تایید': a.verifiedAt,
+      'ملاحظات': a.note
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s1), 'کل اموال نهایی');
+
+    const s2 = Object.keys(roomsMap).sort((a, b) => a.localeCompare(b, 'fa')).map(r => {
+      const rA = assets.filter(a => a.room === r);
+      return {
+        'اتاق / واحد': r,
+        'افراد مستقر': roomsMap[r].occupants.join('، '),
+        'تعداد کل': rA.length,
+        'تایید شده': rA.filter(a => a.verified).length,
+        'بررسی نشده': rA.filter(a => !a.verified).length,
+        'جدید': rA.filter(a => a.isNew).length
+      };
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s2), 'خلاصه اتاق ها');
+
+    const people = [...new Set(assets.map(a => a.custodian))].sort((a, b) => a.localeCompare(b, 'fa'));
+    const s3 = people.map(p => {
+      const pA = assets.filter(a => a.custodian === p);
+      return {
+        'تحویل‌گیرنده / وضعیت': p,
+        'تعداد کل اقلام': pA.length,
+        'تایید شده': pA.filter(a => a.verified).length,
+        'اتاق‌ها': [...new Set(pA.map(a => a.room))].join('، ')
+      };
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(s3), 'اموال هر فرد');
+
+    XLSX.writeFile(wb, `اموال_نهایی_${new Date().toISOString().slice(0,10)}.xlsx`);
+  }
+</script>
+</body>
+</html>
